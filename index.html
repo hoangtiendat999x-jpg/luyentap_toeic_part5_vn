@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LUYỆN TẬP TOEIC PART 5 - INCOMPLETE SENTENCES</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- LZ-String để nén dữ liệu bài làm khi gửi lên Google Apps Script / URL -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+
+    <style>
+        * {
+            font-family: 'Inter', sans-serif !important;
+        }
+        /* Thanh cuộn tùy chỉnh */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 20px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background-color: #94a3b8;
+        }
+        /* Chặn bôi đen khi kéo thanh chia màn hình */
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* Hiệu ứng xuất hiện mượt mà */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        /* Vòng xoay tải khi đang gửi bài */
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 3px solid white;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Tùy chỉnh Radio Button chuẩn đẹp, có vòng tròn đậm #5850ec ở giữa khi chọn */
+        .mcq-radio {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #cbd5e1;
+            border-radius: 50%;
+            background-color: #ffffff;
+            display: grid;
+            place-content: center;
+            flex-shrink: 0;
+            transition: all 0.15s ease;
+            cursor: pointer;
+        }
+        .mcq-radio::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            transform: scale(0);
+            transition: transform 0.15s ease-in-out;
+            background-color: #5850ec;
+        }
+        .mcq-radio:checked {
+            border-color: #5850ec;
+        }
+        .mcq-radio:checked::before {
+            transform: scale(1);
+        }
+        .mcq-radio:disabled {
+            cursor: default;
+        }
+
+        /* Trạng thái ô phương án khi đang được chọn (trước khi nộp bài) */
+        .mcq-option {
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        body:not(.submitted) .mcq-option:has(.mcq-radio:checked),
+        body:not(.submitted) .mcq-option.mcq-selected {
+            background-color: #eef2ff;
+            border-color: #a5b4fc;
+        }
+
+        /* Trạng thái sau khi chấm điểm */
+        .mcq-correct {
+            background: #edf7ee !important;
+            border: 2px solid #58a35b !important;
+            opacity: 1 !important;
+        }
+        .mcq-wrong {
+            background: rgba(254, 242, 242, 0.7) !important;
+            border: 2px solid #ef4444 !important;
+            opacity: 1 !important;
+        }
+        .mcq-correct .option-text {
+            color: #285b30 !important;
+            font-weight: 500;
+        }
+        .mcq-wrong .option-text {
+            color: #dc2626 !important;
+            font-weight: 500;
+        }
+        .mcq-correct .mcq-radio {
+            border-color: #58a35b !important;
+        }
+        .mcq-correct .mcq-radio::before {
+            background-color: #58a35b !important;
+        }
+        .mcq-wrong .mcq-radio {
+            border-color: #ef4444 !important;
+        }
+        .mcq-wrong .mcq-radio::before {
+            background-color: #ef4444 !important;
+        }
+        .mcq-correct::after {
+            content: '✓';
+            margin-left: auto;
+            padding-left: 12px;
+            color: #58a35b;
+            font-size: 22px;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .mcq-wrong::after {
+            content: '✕';
+            margin-left: auto;
+            padding-left: 12px;
+            color: #dc2626;
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        /* Nút Dịch câu hỏi & đáp án (Chỉ hiện sau khi nộp bài) */
+        .question-translate-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 15px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 999px;
+            background: #f8fafc;
+            color: #64748b;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            min-height: 36px;
+            transition: all 0.15s ease;
+        }
+        .question-translate-button svg {
+            width: 18px;
+            height: 18px;
+        }
+        .question-translate-button[aria-pressed="true"] {
+            background: #fff7ed;
+            color: #ea580c;
+            border-color: #ea580c;
+        }
+        .question-translate-button:focus-visible {
+            outline: 2px solid #ea580c;
+            outline-offset: 2px;
+        }
+        .question-vi {
+            display: none;
+            margin-top: 4px;
+            font-size: calc(1em - 1px);
+            font-weight: 400;
+            line-height: 1.5;
+            color: #64748b;
+        }
+        .show-question-translation .question-vi {
+            display: block;
+        }
+        .mcq-correct .question-vi,
+        .mcq-wrong .question-vi {
+            opacity: 0.85;
+        }
+        body:not(.submitted) .question-translate-button {
+            display: none;
+        }
+        body:not(.submitted) .question-vi {
+            display: none !important;
+        }
+        body:not(.submitted) .post-submit-bar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col bg-gray-50 overflow-hidden">
+
+    <!-- THÔNG BÁO NỔI (TOAST MESSAGE BOX THAY CHO ALERT) -->
+    <div id="toast-container" class="fixed top-5 right-5 z-[100] flex flex-col gap-3 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- 1. HEADER CHÍNH -->
+    <header class="bg-[#c2410c] text-white p-5 lg:px-8 flex flex-wrap gap-3 items-center justify-between shadow-md shrink-0">
+        <div>
+            <h1 id="header-title" class="text-[22px] sm:text-[26px] font-bold uppercase tracking-wide">LUYỆN TẬP TOEIC PART 5</h1>
+            <p id="header-subtitle" class="text-orange-100/90 text-[12px] sm:text-[13px] tracking-[0.2em] uppercase mt-1 font-medium">INCOMPLETE SENTENCES · GRAMMAR &amp; VOCABULARY</p>
+        </div>
+        <div class="border border-white/80 bg-white/10 text-white font-semibold py-2 px-5 sm:px-6 rounded-full text-[13px] sm:text-[15px] tracking-wide">
+            TRẮC NGHIỆM · TOEIC Part 5
+        </div>
+    </header>
+
+    <!-- 2. THANH ĐIỀU HƯỚNG TABS -->
+    <nav class="bg-white border-b border-gray-200 shadow-sm shrink-0">
+        <div id="tabs-container" class="flex overflow-x-auto py-3 px-4 lg:px-8 gap-3 items-center md:justify-center" style="scrollbar-width: none;">
+            <!-- Tabs được render bằng JavaScript -->
+        </div>
+    </nav>
+
+    <!-- 3. KHU VỰC NỘI DUNG CHIA ĐÔI -->
+    <main id="main-container" class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+        <!-- NỬA TRÁI (Hướng dẫn làm bài TOEIC Part 5) -->
+        <div id="left-panel" class="md:h-full overflow-y-auto custom-scrollbar bg-white w-full md:w-[38%] max-h-[30vh] md:max-h-none border-b md:border-b-0 border-gray-200">
+            <!-- Nội dung nửa trái được render bằng JS -->
+        </div>
+
+        <!-- THANH KÉO GIÃN (RESIZER) -->
+        <div id="resizer" class="hidden md:flex relative w-5 flex-shrink-0 cursor-col-resize flex-col items-center justify-center z-30 group hover:bg-gray-50">
+            <div id="resizer-line" class="absolute inset-y-0 w-[2px] bg-gray-200 transition-colors group-hover:bg-[#5850ec]"></div>
+            <div id="resizer-handle" class="z-10 bg-white border-2 border-gray-300 group-hover:border-[#5850ec] rounded-md h-12 w-6 flex items-center justify-center shadow-sm transition-colors">
+                <svg width="14" height="24" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="group-hover:stroke-[#5850ec] transition-colors">
+                    <path d="M9 18l-6-6 6-6" />
+                    <path d="M15 18l6-6-6-6" />
+                </svg>
+            </div>
+        </div>
+
+        <!-- NỬA PHẢI (Khu vực làm bài trắc nghiệm) -->
+        <div id="right-panel" class="flex-1 md:h-full overflow-y-auto custom-scrollbar bg-gray-50/60 relative w-full md:w-[62%]">
+            <!-- Nội dung nửa phải được render bằng JS -->
+        </div>
+
+    </main>
+
+    <!-- 4. FOOTER NỘP BÀI TỔNG -->
+    <footer class="bg-white border-t border-gray-200 py-4 px-5 lg:px-8 shrink-0 flex flex-wrap items-center justify-center gap-4 z-20 shadow-[0_-5px_15px_-3px_rgba(0,0,0,0.05)]">
+        <input
+            id="student-name"
+            type="text"
+            placeholder="HỌ VÀ TÊN CỦA BẠN..."
+            class="border border-orange-200 rounded-md px-4 py-2.5 w-full sm:w-[280px] text-[14px] font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c] transition-colors disabled:bg-gray-100 disabled:text-gray-500"
+        />
+        <button id="submit-btn" onclick="submitAndSendEmail()" class="bg-[#ea580c] hover:bg-[#c2410c] text-white font-bold text-[14px] px-8 py-2.5 rounded-md shadow-md transition-colors uppercase tracking-wide disabled:opacity-70 disabled:cursor-not-allowed">
+            Nộp và Chấm điểm
+        </button>
+        <!-- Hiển thị tổng điểm tất cả các bộ đề -->
+        <div id="footer-score-display" class="hidden bg-green-50 text-green-700 font-bold text-[15px] px-5 py-2 rounded-md border border-green-200 shadow-sm items-center gap-2 transition-all">
+            TỔNG ĐIỂM CỦA BẠN: <span id="footer-score-text" class="text-xl text-green-600 ml-1">0/0</span>
+        </div>
+    </footer>
+
+    <!-- NÚT GỌI NOTE Ở RÌA PHẢI -->
+    <button onclick="openNotePanel()" class="fixed right-0 top-1/2 -translate-y-1/2 bg-[#5850ec] text-white py-3 px-1.5 rounded-l-lg shadow-md hover:bg-[#4f46e5] hover:pr-3 transition-all duration-300 z-40 flex flex-col items-center gap-2 opacity-75 hover:opacity-100" aria-label="Mở ghi chú cá nhân">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+        <span class="font-bold text-[12px] tracking-widest uppercase" style="writing-mode: vertical-rl; transform: rotate(180deg);">Note</span>
+    </button>
+
+    <!-- MÀN MỜ (OVERLAY) ĐỂ ĐÓNG NOTE -->
+    <div id="note-overlay" onclick="closeNotePanel()" class="fixed inset-0 bg-black/10 z-[45] hidden transition-opacity backdrop-blur-[1px] cursor-pointer"></div>
+
+    <!-- PANEL GHI CHÚ NOTE -->
+    <div id="note-panel" class="fixed top-0 right-0 h-full w-[350px] max-w-[90vw] bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col border-l border-gray-200">
+        <div class="p-5 bg-[#5850ec] text-white flex justify-between items-center shadow-md">
+            <h3 class="font-bold text-[17px] flex items-center gap-2 tracking-wide uppercase">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                Ghi chú cá nhân
+            </h3>
+            <button type="button" onclick="closeNotePanel()" class="p-2 -mr-2 rounded-lg hover:bg-white/20 text-white transition-all cursor-pointer" aria-label="Đóng ghi chú">
+                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <div class="p-5 flex-1 flex flex-col bg-gray-50">
+            <textarea id="user-notes" class="flex-1 w-full bg-white border border-gray-200 rounded-xl p-4 focus:outline-none focus:border-[#5850ec] focus:ring-1 focus:ring-[#5850ec] resize-none text-[15px] text-gray-700 leading-relaxed shadow-inner" placeholder="Ghi chú từ vựng, cấu trúc ngữ pháp hoặc mẹo làm bài tại đây... (Tự động lưu!)"></textarea>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // WEB APP URL CỦA GOOGLE APPS SCRIPT (GIỮ NGUYÊN TỪ FILE GỐC)
+        // =====================================================================
+        const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzpmM0nl89TF31CeC5RYizNiSpFzU-oSyamxiIXDqg_fHLeO4d1GYIFNglL7vD9B6fu/exec";
+        // =====================================================================
+
+        // --- HỆ THỐNG THÔNG BÁO TOAST (THAY THẾ ALERT) ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const colors = {
+                success: 'bg-green-600 text-white border-green-700',
+                error: 'bg-red-600 text-white border-red-700',
+                warning: 'bg-amber-500 text-white border-amber-600',
+                info: 'bg-slate-800 text-white border-slate-900'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-start justify-between gap-3 px-4 py-3 rounded-xl shadow-lg border text-[14px] font-medium animate-fade-in ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <span class="leading-snug">${message}</span>
+                <button type="button" class="shrink-0 opacity-80 hover:opacity-100 font-bold text-lg leading-none" onclick="this.parentElement.remove()" aria-label="Đóng thông báo">&times;</button>
+            `;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                if (toast.parentElement) {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.3s ease';
+                    setTimeout(() => toast.remove(), 300);
+                }
+            }, 4500);
+        }
+
+        // --- DỮ LIỆU 3 BỘ ĐỀ TOEIC PART 5 (30 CÂU: TỪ CÂU 101 ĐẾN 130) ---
+        const EXAM_SETS = [
+            {
+                id: 'part5_set_1',
+                label: 'Bộ đề 1 (101–110)',
+                subtitle: 'Câu 101 – 110 · Từ loại, Thì & Từ vựng Công sở',
+                questions: [
+                    {
+                        id: 'q101',
+                        num: 101,
+                        text: "The receptionist gave us some ------- information about the training seminar next month.",
+                        translation: "Nhân viên lễ tân đã cung cấp cho chúng tôi một số thông tin hữu ích về buổi hội thảo đào tạo vào tháng tới.",
+                        options: {
+                            A: "help",
+                            B: "helpful",
+                            C: "helpfully",
+                            D: "helpfulness"
+                        },
+                        optionTranslations: {
+                            A: "giúp đỡ / sự giúp đỡ (động từ / danh từ)",
+                            B: "hữu ích, có ích (tính từ)",
+                            C: "một cách hữu ích (trạng từ)",
+                            D: "sự hữu ích (danh từ)"
+                        },
+                        answer: "B",
+                        explanation: {
+                            ruleHtml: "Chỗ trống đứng sau lượng từ <em>some</em> và ngay trước danh từ <em>information</em>. Ta cần một <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">tính từ (adjective) để bổ nghĩa cho danh từ \"information\"</span>.",
+                            evidenceEn: "The receptionist gave us some <strong>helpful</strong> information about the training seminar next month.",
+                            evidenceVi: "Nhân viên lễ tân đã cung cấp cho chúng tôi một số thông tin hữu ích về buổi hội thảo đào tạo vào tháng tới.",
+                            wrongReasons: [
+                                "<strong>A. help:</strong> là động từ hoặc danh từ, không dùng để bổ nghĩa trực tiếp cho <em>information</em>.",
+                                "<strong>C. helpfully:</strong> là trạng từ, không đứng trước để bổ nghĩa cho danh từ.",
+                                "<strong>D. helpfulness:</strong> là danh từ trừu tượng, không ghép cụm với <em>information</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q102',
+                        num: 102,
+                        text: "The accounting department ------- new office equipment from a local supplier last Friday.",
+                        translation: "Phòng kế toán đã đặt mua thiết bị văn phòng mới từ một nhà cung cấp địa phương vào thứ Sáu tuần trước.",
+                        options: {
+                            A: "orders",
+                            B: "will order",
+                            C: "has ordered",
+                            D: "ordered"
+                        },
+                        optionTranslations: {
+                            A: "đặt hàng (hiện tại đơn)",
+                            B: "sẽ đặt hàng (tương lai đơn)",
+                            C: "đã đặt hàng (hiện tại hoàn thành)",
+                            D: "đã đặt hàng (quá khứ đơn)"
+                        },
+                        answer: "D",
+                        explanation: {
+                            ruleHtml: "Cuối câu có trạng ngữ chỉ thời gian đã chấm dứt trong quá khứ <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">last Friday (thứ Sáu tuần trước)</span>, do đó động từ chính phải chia ở thì <strong>quá khứ đơn (V-ed)</strong>.",
+                            evidenceEn: "The accounting department <strong>ordered</strong> new office equipment from a local supplier last Friday.",
+                            evidenceVi: "Phòng kế toán đã đặt mua thiết bị văn phòng mới từ một nhà cung cấp địa phương vào thứ Sáu tuần trước.",
+                            wrongReasons: [
+                                "<strong>A. orders:</strong> thì hiện tại đơn, diễn tả thói quen/sự thật, không hợp với <em>last Friday</em>.",
+                                "<strong>B. will order:</strong> thì tương lai đơn, trái ngược với mốc thời gian quá khứ.",
+                                "<strong>C. has ordered:</strong> thì hiện tại hoàn thành, không đi kèm mốc thời gian quá khứ xác định như <em>last Friday</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q103',
+                        num: 103,
+                        text: "Due to bad weather, the ------- of your office furniture has been delayed until Monday.",
+                        translation: "Do thời tiết xấu, việc giao đồ nội thất văn phòng của bạn đã bị hoãn đến thứ Hai.",
+                        options: {
+                            A: "delivery",
+                            B: "deliver",
+                            C: "delivered",
+                            D: "delivering"
+                        },
+                        optionTranslations: {
+                            A: "sự giao hàng, việc vận chuyển (danh từ)",
+                            B: "giao hàng (động từ nguyên mẫu)",
+                            C: "đã giao (quá khứ / phân từ 2)",
+                            D: "đang giao (V-ing)"
+                        },
+                        answer: "A",
+                        explanation: {
+                            ruleHtml: "Cấu trúc cụm danh từ: <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">the + Danh từ + of + Cụm danh từ</span>. Chỗ trống đứng sau mạo từ <em>the</em> và trước giới từ <em>of</em> nên cần một <strong>danh từ</strong> làm chủ ngữ chính.",
+                            evidenceEn: "Due to bad weather, the <strong>delivery</strong> of your office furniture has been delayed until Monday.",
+                            evidenceVi: "Do thời tiết xấu, việc giao đồ nội thất văn phòng của bạn đã bị hoãn đến thứ Hai.",
+                            wrongReasons: [
+                                "<strong>B. deliver:</strong> là động từ nguyên mẫu, không thể đứng sau <em>the</em>.",
+                                "<strong>C. delivered:</strong> là động từ quá khứ / phân từ, không đóng vai trò danh từ chủ ngữ.",
+                                "<strong>D. delivering:</strong> là danh động từ (V-ing), khi đã có danh từ thuần <em>delivery</em> thì ưu tiên dùng danh từ thuần trước <em>of</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q104',
+                        num: 104,
+                        text: "Once Ms. Parker ------- the final report, she will contact the project supervisor.",
+                        translation: "Ngay khi bà Parker nhận được báo cáo cuối cùng, bà ấy sẽ liên hệ với người giám sát dự án.",
+                        options: {
+                            A: "received",
+                            B: "receiving",
+                            C: "receives",
+                            D: "receive"
+                        },
+                        optionTranslations: {
+                            A: "đã nhận (quá khứ đơn)",
+                            B: "đang nhận (V-ing)",
+                            C: "nhận (hiện tại đơn - số ít)",
+                            D: "nhận (nguyên mẫu)"
+                        },
+                        answer: "C",
+                        explanation: {
+                            ruleHtml: "Trong mệnh đề trạng ngữ chỉ thời gian bắt đầu bằng <em>Once / When / As soon as</em>, khi mệnh đề chính chia tương lai đơn (<em>will contact</em>), động từ trong mệnh đề thời gian chia ở <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">thì hiện tại đơn</span>. Chủ ngữ <em>Ms. Parker</em> là ngôi thứ 3 số ít nên chọn <strong>receives</strong>.",
+                            evidenceEn: "Once Ms. Parker <strong>receives</strong> the final report, she will contact the project supervisor.",
+                            evidenceVi: "Ngay khi bà Parker nhận được báo cáo cuối cùng, bà ấy sẽ liên hệ với người giám sát dự án.",
+                            wrongReasons: [
+                                "<strong>A. received:</strong> thì quá khứ đơn, không phối hợp thì với <em>will contact</em>.",
+                                "<strong>B. receiving:</strong> thiếu trợ động từ <em>to be</em>, không thể làm động từ chính.",
+                                "<strong>D. receive:</strong> động từ không thêm <em>-s</em>, sai hòa hợp chủ ngữ với số ít <em>Ms. Parker</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q105',
+                        num: 105,
+                        text: "Please contact a ------- if there is something wrong with the refrigerator in the staff kitchen.",
+                        translation: "Vui lòng liên hệ với kỹ thuật viên nếu tủ lạnh trong nhà bếp của nhân viên gặp sự cố.",
+                        options: {
+                            A: "candidate",
+                            B: "technician",
+                            C: "receptionist",
+                            D: "attendee"
+                        },
+                        optionTranslations: {
+                            A: "ứng viên",
+                            B: "kỹ thuật viên, thợ sửa chữa",
+                            C: "nhân viên lễ tân",
+                            D: "người tham dự"
+                        },
+                        answer: "B",
+                        explanation: {
+                            ruleHtml: "Câu hỏi từ vựng về nghề nghiệp/chức danh. Khi thiết bị như tủ lạnh (<em>refrigerator</em>) gặp sự cố (<em>something wrong</em>), người cần liên hệ để kiểm tra và sửa chữa là <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">technician (kỹ thuật viên)</span>.",
+                            evidenceEn: "Please contact a <strong>technician</strong> if there is something wrong with the refrigerator in the staff kitchen.",
+                            evidenceVi: "Vui lòng liên hệ với kỹ thuật viên nếu tủ lạnh trong nhà bếp của nhân viên gặp sự cố.",
+                            wrongReasons: [
+                                "<strong>A. candidate:</strong> ứng viên (xin việc/bầu cử), không liên quan đến sửa chữa thiết bị.",
+                                "<strong>C. receptionist:</strong> nhân viên lễ tân (đón tiếp khách), không phải người sửa tủ lạnh.",
+                                "<strong>D. attendee:</strong> người tham dự sự kiện/hội thảo, sai ngữ cảnh."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q106',
+                        num: 106,
+                        text: "All employees must keep customers' personal and financial information ------- at all times.",
+                        translation: "Tất cả nhân viên phải luôn giữ bí mật thông tin cá nhân và tài chính của khách hàng.",
+                        options: {
+                            A: "confidential",
+                            B: "confidentiality",
+                            C: "confidentially",
+                            D: "confide"
+                        },
+                        optionTranslations: {
+                            A: "bí mật, bảo mật (tính từ)",
+                            B: "tính bảo mật (danh từ)",
+                            C: "một cách bí mật (trạng từ)",
+                            D: "tâm sự, tiết lộ bí mật (động từ)"
+                        },
+                        answer: "A",
+                        explanation: {
+                            ruleHtml: "Cấu trúc rất hay gặp trong TOEIC: <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">keep + Tân ngữ (O) + Tính từ (Adj)</span> (giữ cho cái gì đó ở trạng thái như thế nào). Vì vậy chọn tính từ <strong>confidential</strong>.",
+                            evidenceEn: "All employees must keep customers' personal and financial information <strong>confidential</strong> at all times.",
+                            evidenceVi: "Tất cả nhân viên phải luôn giữ bí mật thông tin cá nhân và tài chính của khách hàng.",
+                            wrongReasons: [
+                                "<strong>B. confidentiality:</strong> là danh từ, sai cấu trúc <em>keep + O + Adj</em>.",
+                                "<strong>C. confidentially:</strong> là trạng từ, không dùng làm bổ ngữ cho tân ngữ trong cấu trúc <em>keep + O + Adj</em>.",
+                                "<strong>D. confide:</strong> là động từ, sai vị trí ngữ pháp."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q107',
+                        num: 107,
+                        text: "The project cannot begin without written ------- from the company president.",
+                        translation: "Dự án không thể bắt đầu nếu không có sự phê duyệt bằng văn bản từ chủ tịch công ty.",
+                        options: {
+                            A: "approve",
+                            B: "approving",
+                            C: "approved",
+                            D: "approval"
+                        },
+                        optionTranslations: {
+                            A: "phê duyệt (động từ)",
+                            B: "đang phê duyệt (V-ing)",
+                            C: "đã được phê duyệt (V-ed / tính từ)",
+                            D: "sự phê duyệt, sự chấp thuận (danh từ)"
+                        },
+                        answer: "D",
+                        explanation: {
+                            ruleHtml: "Sau giới từ <em>without</em> và tính từ <em>written</em> (bằng văn bản), ta cần một <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">danh từ (noun)</span> để hoàn thành cụm danh từ <strong>written approval</strong> (sự phê duyệt bằng văn bản).",
+                            evidenceEn: "The project cannot begin without written <strong>approval</strong> from the company president.",
+                            evidenceVi: "Dự án không thể bắt đầu nếu không có sự phê duyệt bằng văn bản từ chủ tịch công ty.",
+                            wrongReasons: [
+                                "<strong>A. approve:</strong> là động từ, không đứng sau giới từ <em>without</em> và tính từ <em>written</em>.",
+                                "<strong>B. approving:</strong> là V-ing/tính từ, không phù hợp khi đã có danh từ thuần <em>approval</em>.",
+                                "<strong>C. approved:</strong> là động từ quá khứ hoặc tính từ, không làm danh từ chính sau <em>written</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q108',
+                        num: 108,
+                        text: "The real estate agent recommended several ------- apartments to clients with limited budgets.",
+                        translation: "Nhân viên môi giới bất động sản đã giới thiệu một vài căn hộ có giá phải chăng cho những khách hàng có ngân sách hạn hẹp.",
+                        options: {
+                            A: "visible",
+                            B: "urgent",
+                            C: "affordable",
+                            D: "confidential"
+                        },
+                        optionTranslations: {
+                            A: "có thể nhìn thấy được",
+                            B: "khẩn cấp, cấp bách",
+                            C: "giá cả phải chăng, vừa túi tiền",
+                            D: "bí mật, bảo mật"
+                        },
+                        answer: "C",
+                        explanation: {
+                            ruleHtml: "Dựa vào ngữ cảnh <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">clients with limited budgets (khách hàng có ngân sách hạn hẹp)</span>, tính từ hợp nghĩa nhất để miêu tả căn hộ là <strong>affordable</strong> (giá cả phải chăng).",
+                            evidenceEn: "The real estate agent recommended several <strong>affordable</strong> apartments to clients with limited budgets.",
+                            evidenceVi: "Nhân viên môi giới bất động sản đã giới thiệu một vài căn hộ có giá phải chăng cho những khách hàng có ngân sách hạn hẹp.",
+                            wrongReasons: [
+                                "<strong>A. visible:</strong> có thể nhìn thấy được, không liên quan đến ngân sách mua/thuê nhà.",
+                                "<strong>B. urgent:</strong> khẩn cấp, không dùng để miêu tả căn hộ.",
+                                "<strong>D. confidential:</strong> bảo mật, không hợp nghĩa với căn hộ."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q109',
+                        num: 109,
+                        text: "Mr. Wilson ------- in the accounting department since 2021 and continues to enjoy his job.",
+                        translation: "Ông Wilson đã làm việc tại phòng kế toán từ năm 2021 và vẫn tiếp tục yêu thích công việc của mình.",
+                        options: {
+                            A: "has worked",
+                            B: "will work",
+                            C: "works",
+                            D: "had worked"
+                        },
+                        optionTranslations: {
+                            A: "đã làm việc (hiện tại hoàn thành)",
+                            B: "sẽ làm việc (tương lai đơn)",
+                            C: "làm việc (hiện tại đơn)",
+                            D: "đã làm việc (quá khứ hoàn thành)"
+                        },
+                        answer: "A",
+                        explanation: {
+                            ruleHtml: "Trong câu có dấu hiệu <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">since 2021 (từ năm 2021)</span> và vế sau dùng hiện tại đơn (<em>continues</em>), diễn tả hành động bắt đầu trong quá khứ và kéo dài đến hiện tại → dùng thì <strong>hiện tại hoàn thành (has worked)</strong>.",
+                            evidenceEn: "Mr. Wilson <strong>has worked</strong> in the accounting department since 2021 and continues to enjoy his job.",
+                            evidenceVi: "Ông Wilson đã làm việc tại phòng kế toán từ năm 2021 và vẫn tiếp tục yêu thích công việc của mình.",
+                            wrongReasons: [
+                                "<strong>B. will work:</strong> thì tương lai đơn, mâu thuẫn với mốc quá khứ <em>since 2021</em>.",
+                                "<strong>C. works:</strong> thì hiện tại đơn, không dùng kèm <em>since + mốc thời gian</em>.",
+                                "<strong>D. had worked:</strong> thì quá khứ hoàn thành, cần một mốc quá khứ làm điểm dừng chứ không nối với <em>continues</em> ở hiện tại."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q110',
+                        num: 110,
+                        text: "Employees can find extra office -------, such as pens and copy paper, in the storage closet.",
+                        translation: "Nhân viên có thể tìm thêm văn phòng phẩm, chẳng hạn như bút và giấy in, trong tủ chứa đồ.",
+                        options: {
+                            A: "supplier",
+                            B: "supplied",
+                            C: "supplies",
+                            D: "supplying"
+                        },
+                        optionTranslations: {
+                            A: "nhà cung cấp (danh từ chỉ người/đơn vị)",
+                            B: "đã cung cấp (động từ quá khứ / phân từ)",
+                            C: "vật tư, đồ dùng (office supplies = văn phòng phẩm)",
+                            D: "đang cung cấp (V-ing)"
+                        },
+                        answer: "C",
+                        explanation: {
+                            ruleHtml: "Phía sau có ví dụ <em>such as pens and copy paper</em> (bút và giấy in). Cụm danh từ cố định trong tiếng Anh thương mại là <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">office supplies (văn phòng phẩm / vật tư văn phòng)</span>.",
+                            evidenceEn: "Employees can find extra office <strong>supplies</strong>, such as pens and copy paper, in the storage closet.",
+                            evidenceVi: "Nhân viên có thể tìm thêm văn phòng phẩm, chẳng hạn như bút và giấy in, trong tủ chứa đồ.",
+                            wrongReasons: [
+                                "<strong>A. supplier:</strong> nghĩa là nhà cung cấp (người/công ty), không thể là bút và giấy trong tủ chứa đồ.",
+                                "<strong>B. supplied:</strong> là động từ/tính từ, không thể làm danh từ chính sau <em>extra office</em>.",
+                                "<strong>D. supplying:</strong> là V-ing, sai từ loại cho cụm danh từ chỉ vật."
+                            ]
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'part5_set_2',
+                label: 'Bộ đề 2 (111–120)',
+                subtitle: 'Câu 111 – 120 · Ngữ pháp, Phối hợp thì & Từ vựng',
+                questions: [
+                    {
+                        id: 'q111',
+                        num: 111,
+                        text: "The company is looking for an experienced accountant to prepare its monthly ------- reports.",
+                        translation: "Công ty đang tìm kiếm một kế toán viên có kinh nghiệm để lập các báo cáo tài chính hằng tháng.",
+                        options: {
+                            A: "finance",
+                            B: "financially",
+                            C: "financing",
+                            D: "financial"
+                        },
+                        optionTranslations: {
+                            A: "tài chính (danh từ / động từ)",
+                            B: "về mặt tài chính (trạng từ)",
+                            C: "sự cấp vốn, tài trợ (danh từ / V-ing)",
+                            D: "thuộc về tài chính (tính từ)"
+                        },
+                        answer: "D",
+                        explanation: {
+                            ruleHtml: "Chỗ trống đứng ngay trước danh từ <em>reports</em> để tạo thành cụm danh từ quen thuộc: <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">financial reports (các báo cáo tài chính)</span>.",
+                            evidenceEn: "The company is looking for an experienced accountant to prepare its monthly <strong>financial</strong> reports.",
+                            evidenceVi: "Công ty đang tìm kiếm một kế toán viên có kinh nghiệm để lập các báo cáo tài chính hằng tháng.",
+                            wrongReasons: [
+                                "<strong>A. finance:</strong> danh từ (lĩnh vực tài chính), thường dùng tính từ <em>financial</em> trước <em>reports</em>.",
+                                "<strong>B. financially:</strong> trạng từ, không bổ nghĩa trực tiếp cho danh từ <em>reports</em>.",
+                                "<strong>C. financing:</strong> nghĩa là việc huy động/cấp vốn, không phù hợp với công việc lập báo cáo hằng tháng của kế toán."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q112',
+                        num: 112,
+                        text: "The management team ------- the new dress code policy at tomorrow's staff meeting.",
+                        translation: "Ban quản lý sẽ công bố chính sách trang phục mới tại cuộc họp nhân viên vào ngày mai.",
+                        options: {
+                            A: "announced",
+                            B: "will announce",
+                            C: "announcing",
+                            D: "has announced"
+                        },
+                        optionTranslations: {
+                            A: "đã công bố (quá khứ đơn)",
+                            B: "sẽ công bố (tương lai đơn)",
+                            C: "đang công bố (V-ing)",
+                            D: "đã công bố (hiện tại hoàn thành)"
+                        },
+                        answer: "B",
+                        explanation: {
+                            ruleHtml: "Trạng ngữ chỉ thời gian <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">at tomorrow's staff meeting (tại cuộc họp nhân viên ngày mai)</span> chỉ hành động ở tương lai → chia động từ ở thì <strong>tương lai đơn (will announce)</strong>.",
+                            evidenceEn: "The management team <strong>will announce</strong> the new dress code policy at tomorrow's staff meeting.",
+                            evidenceVi: "Ban quản lý sẽ công bố chính sách trang phục mới tại cuộc họp nhân viên vào ngày mai.",
+                            wrongReasons: [
+                                "<strong>A. announced:</strong> thì quá khứ đơn, mâu thuẫn với <em>tomorrow</em>.",
+                                "<strong>C. announcing:</strong> chỉ là V-ing thiếu <em>to be</em>, không thể làm động từ chính.",
+                                "<strong>D. has announced:</strong> thì hiện tại hoàn thành, không dùng cho sự kiện chưa xảy ra vào ngày mai."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q113',
+                        num: 113,
+                        text: "Each ------- for the secretary position must have at least two years of office experience.",
+                        translation: "Mỗi ứng viên cho vị trí thư ký phải có ít nhất hai năm kinh nghiệm làm việc văn phòng.",
+                        options: {
+                            A: "applicant",
+                            B: "application",
+                            C: "apply",
+                            D: "applied"
+                        },
+                        optionTranslations: {
+                            A: "ứng viên, người nộp đơn (danh từ chỉ người)",
+                            B: "đơn xin việc (danh từ chỉ vật)",
+                            C: "nộp đơn, ứng tuyển (động từ)",
+                            D: "đã nộp đơn (quá khứ / phân từ)"
+                        },
+                        answer: "A",
+                        explanation: {
+                            ruleHtml: "Sau từ hạn định <em>Each</em> cần một danh từ đếm được số ít. Vì vế sau yêu cầu <em>must have at least two years of office experience</em> (phải có kinh nghiệm văn phòng), chủ ngữ phải là <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">danh từ chỉ người: applicant (ứng viên)</span>.",
+                            evidenceEn: "Each <strong>applicant</strong> for the secretary position must have at least two years of office experience.",
+                            evidenceVi: "Mỗi ứng viên cho vị trí thư ký phải có ít nhất hai năm kinh nghiệm làm việc văn phòng.",
+                            wrongReasons: [
+                                "<strong>B. application:</strong> nghĩa là tờ đơn xin việc (vật), không thể \"có 2 năm kinh nghiệm\".",
+                                "<strong>C. apply:</strong> là động từ, không đứng sau <em>Each</em>.",
+                                "<strong>D. applied:</strong> là động từ/tính từ, không làm danh từ chủ ngữ."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q114',
+                        num: 114,
+                        text: "Employees should be ------- when using electronic equipment in the training room.",
+                        translation: "Nhân viên nên cẩn thận khi sử dụng thiết bị điện tử trong phòng đào tạo.",
+                        options: {
+                            A: "care",
+                            B: "carefully",
+                            C: "careful",
+                            D: "carelessness"
+                        },
+                        optionTranslations: {
+                            A: "sự quan tâm / chăm sóc (danh từ / động từ)",
+                            B: "một cách cẩn thận (trạng từ)",
+                            C: "cẩn thận (tính từ)",
+                            D: "sự bất cẩn (danh từ)"
+                        },
+                        answer: "C",
+                        explanation: {
+                            ruleHtml: "Chỗ trống đứng ngay sau động từ liên kết <em>should be</em> nên ta cần một <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">tính từ (adjective): be careful (cẩn thận)</span>.",
+                            evidenceEn: "Employees should be <strong>careful</strong> when using electronic equipment in the training room.",
+                            evidenceVi: "Nhân viên nên cẩn thận khi sử dụng thiết bị điện tử trong phòng đào tạo.",
+                            wrongReasons: [
+                                "<strong>A. care:</strong> là danh từ hoặc động từ, không đứng sau <em>be</em> để miêu tả tính chất của nhân viên.",
+                                "<strong>B. carefully:</strong> là trạng từ, chỉ dùng để bổ nghĩa cho động từ thường (không dùng trực tiếp sau <em>be</em> ở đây).",
+                                "<strong>D. carelessness:</strong> là danh từ mang nghĩa tiêu cực (sự bất cẩn), sai cả từ loại lẫn nghĩa."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q115',
+                        num: 115,
+                        text: "When the supervisor called yesterday morning, Mr. Chen ------- packages to customers in the city.",
+                        translation: "Khi người giám sát gọi điện vào sáng hôm qua, ông Chen đang giao các kiện hàng cho khách hàng trong thành phố.",
+                        options: {
+                            A: "delivers",
+                            B: "is delivering",
+                            C: "will deliver",
+                            D: "was delivering"
+                        },
+                        optionTranslations: {
+                            A: "giao hàng (hiện tại đơn)",
+                            B: "đang giao hàng (hiện tại tiếp diễn)",
+                            C: "sẽ giao hàng (tương lai đơn)",
+                            D: "đang giao hàng (quá khứ tiếp diễn)"
+                        },
+                        answer: "D",
+                        explanation: {
+                            ruleHtml: "Cấu trúc phối hợp thì trong quá khứ: <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">When + S + V (quá khứ đơn), S + was/were + V-ing (quá khứ tiếp diễn)</span> — diễn tả một hành động đang diễn ra (đang giao hàng) thì có hành động khác xen vào (giám sát gọi điện sáng qua).",
+                            evidenceEn: "When the supervisor called yesterday morning, Mr. Chen <strong>was delivering</strong> packages to customers in the city.",
+                            evidenceVi: "Khi người giám sát gọi điện vào sáng hôm qua, ông Chen đang giao các kiện hàng cho khách hàng trong thành phố.",
+                            wrongReasons: [
+                                "<strong>A. delivers:</strong> thì hiện tại đơn, sai mốc thời gian <em>yesterday morning</em>.",
+                                "<strong>B. is delivering:</strong> thì hiện tại tiếp diễn, không khớp với quá khứ.",
+                                "<strong>C. will deliver:</strong> thì tương lai đơn, mâu thuẫn với <em>yesterday morning</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q116',
+                        num: 116,
+                        text: "Regular ------- of office equipment can help the company reduce repair costs.",
+                        translation: "Việc bảo trì thường xuyên các thiết bị văn phòng có thể giúp công ty giảm chi phí sửa chữa.",
+                        options: {
+                            A: "maintain",
+                            B: "maintenance",
+                            C: "maintained",
+                            D: "maintaining"
+                        },
+                        optionTranslations: {
+                            A: "bảo trì, duy trì (động từ)",
+                            B: "sự bảo trì, việc bảo dưỡng (danh từ)",
+                            C: "đã bảo trì (quá khứ / phân từ)",
+                            D: "đang bảo trì (V-ing)"
+                        },
+                        answer: "B",
+                        explanation: {
+                            ruleHtml: "Chỗ trống đứng sau tính từ <em>Regular</em> (thường xuyên) và trước giới từ <em>of</em> để làm chủ ngữ cho động từ <em>can help</em>. Do đó ta cần một <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">danh từ (noun): maintenance (việc bảo trì)</span>.",
+                            evidenceEn: "Regular <strong>maintenance</strong> of office equipment can help the company reduce repair costs.",
+                            evidenceVi: "Việc bảo trì thường xuyên các thiết bị văn phòng có thể giúp công ty giảm chi phí sửa chữa.",
+                            wrongReasons: [
+                                "<strong>A. maintain:</strong> là động từ, không thể đứng sau tính từ <em>Regular</em>.",
+                                "<strong>C. maintained:</strong> là động từ quá khứ hoặc tính từ, không làm danh từ chủ ngữ.",
+                                "<strong>D. maintaining:</strong> là V-ing, không đi sau tính từ <em>Regular</em> và trước <em>of</em> khi đã có danh từ thuần <em>maintenance</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q117',
+                        num: 117,
+                        text: "The firm is seeking ------- candidates with a degree in accounting or business management.",
+                        translation: "Công ty đang tìm kiếm các ứng viên đủ trình độ có bằng cấp về kế toán hoặc quản trị kinh doanh.",
+                        options: {
+                            A: "qualification",
+                            B: "qualify",
+                            C: "qualifications",
+                            D: "qualified"
+                        },
+                        optionTranslations: {
+                            A: "trình độ chuyên môn, bằng cấp (danh từ số ít)",
+                            B: "đủ điều kiện (động từ)",
+                            C: "các bằng cấp / năng lực (danh từ số nhiều)",
+                            D: "đủ trình độ, có năng lực (tính từ)"
+                        },
+                        answer: "D",
+                        explanation: {
+                            ruleHtml: "Chỗ trống đứng ngay trước danh từ chỉ người <em>candidates</em> (các ứng viên). Ta cần một <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">tính từ (adjective): qualified candidates (các ứng viên đủ tiêu chuẩn/trình độ)</span>.",
+                            evidenceEn: "The firm is seeking <strong>qualified</strong> candidates with a degree in accounting or business management.",
+                            evidenceVi: "Công ty đang tìm kiếm các ứng viên đủ trình độ có bằng cấp về kế toán hoặc quản trị kinh doanh.",
+                            wrongReasons: [
+                                "<strong>A. qualification:</strong> danh từ số ít, không bổ nghĩa cho <em>candidates</em>.",
+                                "<strong>B. qualify:</strong> động từ, sai vị trí trước danh từ.",
+                                "<strong>C. qualifications:</strong> danh từ số nhiều, không dùng làm tính từ bổ nghĩa cho <em>candidates</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q118',
+                        num: 118,
+                        text: "By the time the president arrived at yesterday's meeting, the team ------- the proposal.",
+                        translation: "Trước khi chủ tịch đến cuộc họp hôm qua, nhóm đã hoàn tất bản đề xuất.",
+                        options: {
+                            A: "had finalized",
+                            B: "finalizes",
+                            C: "will finalize",
+                            D: "is finalizing"
+                        },
+                        optionTranslations: {
+                            A: "đã hoàn tất (quá khứ hoàn thành)",
+                            B: "hoàn tất (hiện tại đơn)",
+                            C: "sẽ hoàn tất (tương lai đơn)",
+                            D: "đang hoàn tất (hiện tại tiếp diễn)"
+                        },
+                        answer: "A",
+                        explanation: {
+                            ruleHtml: "Cấu trúc kinh điển trong TOEIC: <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">By the time + S + V (quá khứ đơn), S + had + V3/ed (quá khứ hoàn thành)</span> — diễn tả hành động đã hoàn tất trước một thời điểm/hành động khác trong quá khứ (<em>arrived yesterday</em>).",
+                            evidenceEn: "By the time the president arrived at yesterday's meeting, the team <strong>had finalized</strong> the proposal.",
+                            evidenceVi: "Trước khi chủ tịch đến cuộc họp hôm qua, nhóm đã hoàn tất bản đề xuất.",
+                            wrongReasons: [
+                                "<strong>B. finalizes:</strong> thì hiện tại đơn, sai mốc thời gian quá khứ.",
+                                "<strong>C. will finalize:</strong> thì tương lai đơn, không phối hợp với <em>arrived yesterday</em>.",
+                                "<strong>D. is finalizing:</strong> thì hiện tại tiếp diễn, sai thì."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q119',
+                        num: 119,
+                        text: "Visitors must obtain ------- from the security staff before entering the storage area.",
+                        translation: "Khách tham quan phải xin phép nhân viên bảo vệ trước khi vào khu vực kho lưu trữ.",
+                        options: {
+                            A: "recognition",
+                            B: "satisfaction",
+                            C: "permission",
+                            D: "instruction"
+                        },
+                        optionTranslations: {
+                            A: "sự công nhận",
+                            B: "sự hài lòng",
+                            C: "sự cho phép",
+                            D: "sự hướng dẫn, chỉ dẫn"
+                        },
+                        answer: "C",
+                        explanation: {
+                            ruleHtml: "Cụm động từ cố định (collocation): <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">obtain permission from someone (xin sự cho phép từ ai đó)</span>, rất hợp với ngữ cảnh nhân viên bảo vệ kiểm soát lối vào khu vực kho.",
+                            evidenceEn: "Visitors must obtain <strong>permission</strong> from the security staff before entering the storage area.",
+                            evidenceVi: "Khách tham quan phải xin phép nhân viên bảo vệ trước khi vào khu vực kho lưu trữ.",
+                            wrongReasons: [
+                                "<strong>A. recognition:</strong> sự công nhận/khen thưởng, sai nghĩa.",
+                                "<strong>B. satisfaction:</strong> sự hài lòng, không đi với ngữ cảnh vào kho.",
+                                "<strong>D. instruction:</strong> lời hướng dẫn, thường đi với <em>follow instructions</em> hơn là xin bảo vệ trước khi vào kho."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q120',
+                        num: 120,
+                        text: "The new software allows employees to process orders faster, making daily operations more -------.",
+                        translation: "Phần mềm mới cho phép nhân viên xử lý đơn hàng nhanh hơn, giúp các hoạt động hằng ngày trở nên hiệu quả hơn.",
+                        options: {
+                            A: "personal",
+                            B: "efficient",
+                            C: "confidential",
+                            D: "dangerous"
+                        },
+                        optionTranslations: {
+                            A: "cá nhân",
+                            B: "hiệu quả, năng suất",
+                            C: "bí mật, bảo mật",
+                            D: "nguy hiểm"
+                        },
+                        answer: "B",
+                        explanation: {
+                            ruleHtml: "Xét ngữ nghĩa tích cực của vế trước (<em>process orders faster</em> – xử lý đơn hàng nhanh hơn), kết quả là giúp hoạt động hằng ngày <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">more efficient (hiệu quả hơn)</span> (cấu trúc <em>make + O + Adj</em>).",
+                            evidenceEn: "The new software allows employees to process orders faster, making daily operations more <strong>efficient</strong>.",
+                            evidenceVi: "Phần mềm mới cho phép nhân viên xử lý đơn hàng nhanh hơn, giúp các hoạt động hằng ngày trở nên hiệu quả hơn.",
+                            wrongReasons: [
+                                "<strong>A. personal:</strong> mang tính cá nhân, không liên quan đến tốc độ xử lý đơn hàng.",
+                                "<strong>C. confidential:</strong> bí mật/bảo mật, không phải hệ quả trực tiếp của việc xử lý nhanh hơn.",
+                                "<strong>D. dangerous:</strong> nguy hiểm, trái ngược hoàn toàn với ý tích cực của câu."
+                            ]
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'part5_set_3',
+                label: 'Bộ đề 3 (121–130)',
+                subtitle: 'Câu 121 – 130 · Thì động từ, Cụm từ & Từ loại',
+                questions: [
+                    {
+                        id: 'q121',
+                        num: 121,
+                        text: "The workers ------- the main conference room right now, so today's seminar will be held upstairs.",
+                        translation: "Các công nhân hiện đang cải tạo phòng hội nghị chính, vì vậy buổi hội thảo hôm nay sẽ được tổ chức ở tầng trên.",
+                        options: {
+                            A: "are renovating",
+                            B: "renovated",
+                            C: "will renovate",
+                            D: "had renovated"
+                        },
+                        optionTranslations: {
+                            A: "đang cải tạo (hiện tại tiếp diễn)",
+                            B: "đã cải tạo (quá khứ đơn)",
+                            C: "sẽ cải tạo (tương lai đơn)",
+                            D: "đã cải tạo (quá khứ hoàn thành)"
+                        },
+                        answer: "A",
+                        explanation: {
+                            ruleHtml: "Trạng ngữ <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">right now (ngay lúc này)</span> là dấu hiệu đặc trưng của thì <strong>hiện tại tiếp diễn (am/is/are + V-ing)</strong>, diễn tả hành động đang diễn ra tại thời điểm nói.",
+                            evidenceEn: "The workers <strong>are renovating</strong> the main conference room right now, so today's seminar will be held upstairs.",
+                            evidenceVi: "Các công nhân hiện đang cải tạo phòng hội nghị chính, vì vậy buổi hội thảo hôm nay sẽ được tổ chức ở tầng trên.",
+                            wrongReasons: [
+                                "<strong>B. renovated:</strong> thì quá khứ đơn, không dùng với <em>right now</em>.",
+                                "<strong>C. will renovate:</strong> thì tương lai đơn, không khớp với <em>right now</em>.",
+                                "<strong>D. had renovated:</strong> thì quá khứ hoàn thành, sai hoàn toàn về mốc thời gian."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q122',
+                        num: 122,
+                        text: "Ms. Robinson submitted a ------- to reduce the department's monthly operating costs.",
+                        translation: "Bà Robinson đã nộp một bản đề xuất nhằm cắt giảm chi phí vận hành hằng tháng của phòng ban.",
+                        options: {
+                            A: "propose",
+                            B: "proposed",
+                            C: "proposing",
+                            D: "proposal"
+                        },
+                        optionTranslations: {
+                            A: "đề xuất (động từ)",
+                            B: "đã đề xuất / được đề xuất (quá khứ / tính từ)",
+                            C: "đang đề xuất (V-ing)",
+                            D: "bản đề xuất, lời đề nghị (danh từ)"
+                        },
+                        answer: "D",
+                        explanation: {
+                            ruleHtml: "Chỗ trống đứng ngay sau mạo từ bất định <em>a</em> và làm tân ngữ cho ngoại động từ <em>submitted</em> (đã nộp). Ta cần một <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">danh từ đếm được số ít: proposal (bản đề xuất)</span>.",
+                            evidenceEn: "Ms. Robinson submitted a <strong>proposal</strong> to reduce the department's monthly operating costs.",
+                            evidenceVi: "Bà Robinson đã nộp một bản đề xuất nhằm cắt giảm chi phí vận hành hằng tháng của phòng ban.",
+                            wrongReasons: [
+                                "<strong>A. propose:</strong> là động từ, không thể đứng sau mạo từ <em>a</em>.",
+                                "<strong>B. proposed:</strong> là tính từ/phân từ, thiếu danh từ đi kèm phía sau.",
+                                "<strong>C. proposing:</strong> là V-ing, không dùng sau <em>a</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q123',
+                        num: 123,
+                        text: "For safety reasons, emergency exit signs must be clearly ------- to all visitors.",
+                        translation: "Vì lý do an toàn, các biển báo lối thoát hiểm phải dễ dàng nhìn thấy đối với tất cả khách tham quan.",
+                        options: {
+                            A: "visibility",
+                            B: "visible",
+                            C: "visibly",
+                            D: "vision"
+                        },
+                        optionTranslations: {
+                            A: "tầm nhìn, khả năng quan sát (danh từ)",
+                            B: "có thể nhìn thấy được (tính từ)",
+                            C: "một cách rõ rệt (trạng từ)",
+                            D: "thị lực, tầm nhìn (danh từ)"
+                        },
+                        answer: "B",
+                        explanation: {
+                            ruleHtml: "Cấu trúc <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">be + Trạng từ (clearly) + Tính từ (visible) + to someone</span>. Trạng từ <em>clearly</em> đứng trước để bổ nghĩa cho tính từ <strong>visible</strong>.",
+                            evidenceEn: "For safety reasons, emergency exit signs must be clearly <strong>visible</strong> to all visitors.",
+                            evidenceVi: "Vì lý do an toàn, các biển báo lối thoát hiểm phải dễ dàng nhìn thấy đối với tất cả khách tham quan.",
+                            wrongReasons: [
+                                "<strong>A. visibility:</strong> là danh từ, không đứng sau trạng từ <em>clearly</em>.",
+                                "<strong>C. visibly:</strong> là trạng từ, hai trạng từ <em>clearly visibly</em> không đứng cạnh nhau làm vị ngữ cho <em>be</em>.",
+                                "<strong>D. vision:</strong> là danh từ (thị lực/tầm nhìn), sai từ loại và nghĩa."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q124',
+                        num: 124,
+                        text: "Under its current warranty policy, Arlen Electronics ------- the cost of repairs for one year after purchase.",
+                        translation: "Theo chính sách bảo hành hiện hành, Arlen Electronics chi trả chi phí sửa chữa trong một năm sau khi mua.",
+                        options: {
+                            A: "covered",
+                            B: "covering",
+                            C: "covers",
+                            D: "had covered"
+                        },
+                        optionTranslations: {
+                            A: "đã chi trả (quá khứ đơn)",
+                            B: "đang chi trả (V-ing)",
+                            C: "chi trả, bao gồm (hiện tại đơn - số ít)",
+                            D: "đã chi trả (quá khứ hoàn thành)"
+                        },
+                        answer: "C",
+                        explanation: {
+                            ruleHtml: "Cụm từ <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">Under its current warranty policy (Theo chính sách bảo hành hiện hành)</span> diễn tả quy định/sự thật ở hiện tại → dùng thì <strong>hiện tại đơn</strong>. Tên công ty <em>Arlen Electronics</em> là chủ ngữ số ít nên chọn <strong>covers</strong>.",
+                            evidenceEn: "Under its current warranty policy, Arlen Electronics <strong>covers</strong> the cost of repairs for one year after purchase.",
+                            evidenceVi: "Theo chính sách bảo hành hiện hành, Arlen Electronics chi trả chi phí sửa chữa trong một năm sau khi mua.",
+                            wrongReasons: [
+                                "<strong>A. covered:</strong> thì quá khứ đơn, không phù hợp với chính sách hiện hành (<em>current</em>).",
+                                "<strong>B. covering:</strong> là V-ing, không thể làm động từ chính của câu.",
+                                "<strong>D. had covered:</strong> thì quá khứ hoàn thành, sai mốc thời gian."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q125',
+                        num: 125,
+                        text: "The hotel manager received a ------- from a guest about the poor service at the restaurant.",
+                        translation: "Quản lý khách sạn đã nhận được một lời phàn nàn từ một vị khách về dịch vụ kém tại nhà hàng.",
+                        options: {
+                            A: "complain",
+                            B: "complained",
+                            C: "complaining",
+                            D: "complaint"
+                        },
+                        optionTranslations: {
+                            A: "phàn nàn (động từ)",
+                            B: "đã phàn nàn (quá khứ / phân từ)",
+                            C: "đang phàn nàn (V-ing)",
+                            D: "lời phàn nàn, khiếu nại (danh từ)"
+                        },
+                        answer: "D",
+                        explanation: {
+                            ruleHtml: "Sau động từ <em>received</em> và mạo từ <em>a</em> cần một <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">danh từ đếm được số ít: complaint (lời phàn nàn / đơn khiếu nại)</span>.",
+                            evidenceEn: "The hotel manager received a <strong>complaint</strong> from a guest about the poor service at the restaurant.",
+                            evidenceVi: "Quản lý khách sạn đã nhận được một lời phàn nàn từ một vị khách về dịch vụ kém tại nhà hàng.",
+                            wrongReasons: [
+                                "<strong>A. complain:</strong> là động từ (dễ nhầm với danh từ <em>complaint</em> có chữ <em>-t</em> ở cuối).",
+                                "<strong>B. complained:</strong> là động từ quá khứ/phân từ, không đứng sau <em>a</em>.",
+                                "<strong>C. complaining:</strong> là V-ing, không dùng sau mạo từ <em>a</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q126',
+                        num: 126,
+                        text: "Applicants should include only ------- work experience in their applications for the accounting position.",
+                        translation: "Ứng viên chỉ nên đưa vào những kinh nghiệm làm việc liên quan trong hồ sơ ứng tuyển vị trí kế toán.",
+                        options: {
+                            A: "relevant",
+                            B: "affordable",
+                            C: "visible",
+                            D: "scheduled"
+                        },
+                        optionTranslations: {
+                            A: "liên quan, phù hợp",
+                            B: "giá cả phải chăng",
+                            C: "có thể nhìn thấy",
+                            D: "được lên lịch"
+                        },
+                        answer: "A",
+                        explanation: {
+                            ruleHtml: "Cụm từ rất phổ biến trong chủ đề tuyển dụng (HR/Recruitment): <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">relevant work experience (kinh nghiệm làm việc có liên quan)</span>.",
+                            evidenceEn: "Applicants should include only <strong>relevant</strong> work experience in their applications for the accounting position.",
+                            evidenceVi: "Ứng viên chỉ nên đưa vào những kinh nghiệm làm việc liên quan trong hồ sơ ứng tuyển vị trí kế toán.",
+                            wrongReasons: [
+                                "<strong>B. affordable:</strong> giá cả phải chăng, không dùng để miêu tả kinh nghiệm làm việc.",
+                                "<strong>C. visible:</strong> có thể nhìn thấy được, sai nghĩa.",
+                                "<strong>D. scheduled:</strong> được lên lịch trước, không hợp nghĩa với kinh nghiệm làm việc."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q127',
+                        num: 127,
+                        text: "So far this month, the personnel department ------- more than 100 applications for the position.",
+                        translation: "Tính đến thời điểm này trong tháng, phòng nhân sự đã nhận được hơn 100 đơn ứng tuyển cho vị trí đó.",
+                        options: {
+                            A: "receives",
+                            B: "will receive",
+                            C: "receiving",
+                            D: "has received"
+                        },
+                        optionTranslations: {
+                            A: "nhận (hiện tại đơn)",
+                            B: "sẽ nhận (tương lai đơn)",
+                            C: "đang nhận (V-ing)",
+                            D: "đã nhận (hiện tại hoàn thành)"
+                        },
+                        answer: "D",
+                        explanation: {
+                            ruleHtml: "Cụm trạng ngữ <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">So far this month (Tính đến nay trong tháng này)</span> là dấu hiệu nhận biết kinh điển của thì <strong>hiện tại hoàn thành (has/have + V3/ed)</strong>.",
+                            evidenceEn: "So far this month, the personnel department <strong>has received</strong> more than 100 applications for the position.",
+                            evidenceVi: "Tính đến thời điểm này trong tháng, phòng nhân sự đã nhận được hơn 100 đơn ứng tuyển cho vị trí đó.",
+                            wrongReasons: [
+                                "<strong>A. receives:</strong> thì hiện tại đơn, không đi với <em>So far</em>.",
+                                "<strong>B. will receive:</strong> thì tương lai đơn, trái với ý \"tính từ đầu tháng đến giờ\".",
+                                "<strong>C. receiving:</strong> là V-ing, thiếu trợ động từ nên không thể làm động từ chính."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q128',
+                        num: 128,
+                        text: "Improving customer ------- is one of the primary goals of the new management team.",
+                        translation: "Nâng cao sự hài lòng của khách hàng là một trong những mục tiêu hàng đầu của ban quản lý mới.",
+                        options: {
+                            A: "satisfy",
+                            B: "satisfaction",
+                            C: "satisfactory",
+                            D: "satisfactorily"
+                        },
+                        optionTranslations: {
+                            A: "làm hài lòng (động từ)",
+                            B: "sự hài lòng (danh từ)",
+                            C: "đạt yêu cầu, thỏa đáng (tính từ)",
+                            D: "một cách thỏa đáng (trạng từ)"
+                        },
+                        answer: "B",
+                        explanation: {
+                            ruleHtml: "Sau danh động từ <em>Improving</em> (cải thiện/nâng cao) cần một cụm danh từ làm tân ngữ: <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">customer satisfaction (sự hài lòng của khách hàng)</span>.",
+                            evidenceEn: "Improving customer <strong>satisfaction</strong> is one of the primary goals of the new management team.",
+                            evidenceVi: "Nâng cao sự hài lòng của khách hàng là một trong những mục tiêu hàng đầu của ban quản lý mới.",
+                            wrongReasons: [
+                                "<strong>A. satisfy:</strong> là động từ, không ghép thành cụm danh từ với <em>customer</em>.",
+                                "<strong>C. satisfactory:</strong> là tính từ, không đứng sau danh từ <em>customer</em> ở vị trí tân ngữ.",
+                                "<strong>D. satisfactorily:</strong> là trạng từ, sai cấu trúc ngữ pháp."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q129',
+                        num: 129,
+                        text: "The new secretary will be ------- for organizing monthly meetings and preparing reports.",
+                        translation: "Thư ký mới sẽ chịu trách nhiệm tổ chức các cuộc họp hằng tháng và chuẩn bị báo cáo.",
+                        options: {
+                            A: "responsibility",
+                            B: "responsibly",
+                            C: "responsible",
+                            D: "responsibilities"
+                        },
+                        optionTranslations: {
+                            A: "trách nhiệm (danh từ số ít)",
+                            B: "một cách có trách nhiệm (trạng từ)",
+                            C: "chịu trách nhiệm (tính từ)",
+                            D: "các trách nhiệm (danh từ số nhiều)"
+                        },
+                        answer: "C",
+                        explanation: {
+                            ruleHtml: "Cấu trúc cố định cực kỳ quen thuộc trong TOEIC: <span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">be responsible for + V-ing / N (chịu trách nhiệm về việc gì)</span>.",
+                            evidenceEn: "The new secretary will be <strong>responsible</strong> for organizing monthly meetings and preparing reports.",
+                            evidenceVi: "Thư ký mới sẽ chịu trách nhiệm tổ chức các cuộc họp hằng tháng và chuẩn bị báo cáo.",
+                            wrongReasons: [
+                                "<strong>A. responsibility:</strong> là danh từ, không dùng cấu trúc <em>someone be responsibility for</em>.",
+                                "<strong>B. responsibly:</strong> là trạng từ, không đi với <em>be ... for</em>.",
+                                "<strong>D. responsibilities:</strong> là danh từ số nhiều, sai ngữ pháp sau <em>will be</em>."
+                            ]
+                        }
+                    },
+                    {
+                        id: 'q130',
+                        num: 130,
+                        text: "According to the final schedule, Ms. Anderson ------- the workplace safety seminar next Tuesday.",
+                        translation: "Theo lịch trình cuối cùng, bà Anderson sẽ chủ trì buổi hội thảo an toàn nơi làm việc vào thứ Ba tuần tới.",
+                        options: {
+                            A: "is leading",
+                            B: "led",
+                            C: "had led",
+                            D: "leading"
+                        },
+                        optionTranslations: {
+                            A: "sẽ chủ trì / đang lên lịch chủ trì (hiện tại tiếp diễn chỉ tương lai gần)",
+                            B: "đã chủ trì (quá khứ đơn)",
+                            C: "đã chủ trì (quá khứ hoàn thành)",
+                            D: "chủ trì (V-ing)"
+                        },
+                        answer: "A",
+                        explanation: {
+                            ruleHtml: "Với kế hoạch/lịch trình đã được sắp xếp chắc chắn trong tương lai gần (<span class=\"bg-[#fce7f3] px-1.5 py-0.5 rounded font-medium text-gray-900\">According to the final schedule ... next Tuesday</span>), tiếng Anh dùng thì <strong>hiện tại tiếp diễn (is leading)</strong> để diễn tả hành động tương lai.",
+                            evidenceEn: "According to the final schedule, Ms. Anderson <strong>is leading</strong> the workplace safety seminar next Tuesday.",
+                            evidenceVi: "Theo lịch trình cuối cùng, bà Anderson sẽ chủ trì buổi hội thảo an toàn nơi làm việc vào thứ Ba tuần tới.",
+                            wrongReasons: [
+                                "<strong>B. led:</strong> thì quá khứ đơn, mâu thuẫn với mốc tương lai <em>next Tuesday</em>.",
+                                "<strong>C. had led:</strong> thì quá khứ hoàn thành, không dùng cho tương lai.",
+                                "<strong>D. leading:</strong> thiếu động từ <em>to be</em>, không thể làm động từ chính của câu."
+                            ]
+                        }
+                    }
+                ]
+            }
+        ];
+
+        // --- XÂY DỰNG BẢNG ĐÁP ÁN CHẤM ĐIỂM ---
+        const SCORING_KEYS = {};
+        EXAM_SETS.forEach(set => {
+            SCORING_KEYS[set.id] = {};
+            set.questions.forEach(q => {
+                SCORING_KEYS[set.id][q.id] = q.answer;
+            });
+        });
+
+        // --- NỘI DUNG NỬA TRÁI (HƯỚNG DẪN LÀM BÀI TOEIC PART 5) ---
+        const sharedLeftContent = `
+            <div class="p-6 bg-white min-h-full">
+                <div class="mb-5 border-b border-gray-200 pb-3">
+                    <div class="flex items-center text-slate-500 font-bold text-[15px] tracking-wide uppercase">
+                        <div class="w-[4px] h-[18px] bg-[#c2410c] mr-3 rounded-full"></div>
+                        HƯỚNG DẪN LÀM BÀI
+                    </div>
+                </div>
+
+                <div class="border border-orange-100 bg-[#fffdf8] rounded-2xl p-6 shadow-sm">
+                    <h4 class="font-bold text-gray-900 mb-5 text-[17px]">Cách làm bài TOEIC Part 5 (30 câu: 101 – 130):</h4>
+                    <ul class="space-y-4 text-gray-600 text-[15px]">
+                        <li class="flex items-start">
+                            <span class="w-2 h-2 rounded-full bg-[#ea580c] mt-2 mr-3 shrink-0"></span>
+                            <span class="leading-relaxed">Đọc kỹ từng câu chứa chỗ trống <code class="bg-orange-100/70 text-[#c2410c] font-bold px-1.5 py-0.5 rounded text-[13px]">-------</code> và quan sát kỹ các từ đứng ngay trước và sau chỗ trống.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="w-2 h-2 rounded-full bg-[#ea580c] mt-2 mr-3 shrink-0"></span>
+                            <span class="leading-relaxed">Phân tích <strong>từ loại</strong> (danh từ, động từ, tính từ, trạng từ), <strong>thì động từ</strong> hoặc <strong>ngữ nghĩa từ vựng</strong> để chọn 1 đáp án đúng nhất <strong>A, B, C hoặc D</strong>.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="w-2 h-2 rounded-full bg-[#ea580c] mt-2 mr-3 shrink-0"></span>
+                            <span class="leading-relaxed">30 câu hỏi được chia thành <strong>3 bộ đề</strong> (101–110, 111–120, 121–130) ở thanh trên cùng — mọi lựa chọn của bạn đều được tự động lưu lại khi chuyển tab.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="w-2 h-2 rounded-full bg-[#ea580c] mt-2 mr-3 shrink-0"></span>
+                            <span class="leading-relaxed">Sau khi hoàn tất, nhập họ tên và nhấn <strong class="text-[#c2410c]">"Nộp và Chấm điểm"</strong> để xem tổng điểm trên thang <strong>30/30</strong>, bật nút <strong>Dịch</strong> và đọc <strong>Giải thích chi tiết</strong> từng câu.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        `;
+
+        // --- TRẠNG THÁI TOÀN CỤC ---
+        let activeTabId = EXAM_SETS[0].id;
+        let splitRatio = 38;
+        let isReviewMode = false;
+        window.quizInputs = {};
+        window.isGraded = false;
+        window.tabScores = {};
+        const questionTranslationState = {};
+
+        EXAM_SETS.forEach(set => {
+            window.tabScores[set.id] = { correct: 0, total: set.questions.length };
+        });
+
+        // --- DOM ELEMENTS ---
+        const tabsContainer = document.getElementById('tabs-container');
+        const leftPanel = document.getElementById('left-panel');
+        const rightPanel = document.getElementById('right-panel');
+        const resizer = document.getElementById('resizer');
+        const mainContainer = document.getElementById('main-container');
+
+        // --- RENDER NỬA PHẢI (CÂU HỎI TRẮC NGHIỆM PART 5) ---
+        function generateExamHTML(set) {
+            const questionsHTML = set.questions.map(q => {
+                const groupName = `${set.id}-${q.id}`;
+                const optionsHTML = ['A', 'B', 'C', 'D'].map(letter => {
+                    const inputId = `${groupName}-${letter}`;
+                    return `
+                        <label id="label-${inputId}" for="${inputId}" class="mcq-option flex items-start sm:items-center gap-3.5 rounded-xl border border-gray-200 px-4 py-3.5 cursor-pointer hover:bg-indigo-50/40 bg-white">
+                            <input type="radio" name="${groupName}" id="${inputId}" value="${letter}" class="mcq-radio mt-1 sm:mt-0">
+                            <span class="option-text text-[18px] text-gray-800 leading-normal flex-1">
+                                <span class="font-bold text-gray-700 mr-1.5">${letter}.</span>${q.options[letter]}
+                                <span class="question-vi" lang="vi">${q.optionTranslations[letter]}</span>
+                            </span>
+                        </label>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="question-wrapper">
+                        <!-- Khung thẻ trắng cho câu hỏi (Bám sát Hình 1) -->
+                        <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+                            <p class="font-bold text-gray-900 text-[19px] sm:text-[20px] leading-relaxed mb-5">
+                                <span class="text-[#c2410c] mr-1">Câu ${q.num}.</span> ${q.text}
+                                <span class="question-vi font-normal" lang="vi">${q.translation}</span>
+                            </p>
+                            <div class="space-y-3">
+                                ${optionsHTML}
+                            </div>
+                            <div id="feedback-${groupName}" class="mt-4 text-[14px] hidden"></div>
+                        </div>
+
+                        <!-- Khung Giải thích chi tiết riêng biệt (Chỉ hiện sau khi nộp bài - Bám sát Hình 2) -->
+                        <div id="explanation-${groupName}" class="hidden bg-white border border-gray-200 rounded-2xl p-6 mt-4 shadow-sm animate-fade-in">
+                            <div class="text-gray-900 font-bold text-[15px] border-b border-gray-100 pb-2.5">Giải thích</div>
+                            <p class="text-[15px] text-gray-700 leading-relaxed mt-3">${q.explanation.ruleHtml}</p>
+
+                            <div class="inline-block bg-[#fef08a] font-bold text-gray-900 text-[14px] px-1.5 py-0.5 rounded mt-4 mb-2">Cấu trúc &amp; Dịch câu:</div>
+                            <blockquote class="border-l-4 border-gray-300 pl-4 py-1 italic text-slate-600 text-[14.5px] leading-relaxed space-y-1">
+                                <p class="not-italic text-gray-800">${q.explanation.evidenceEn}</p>
+                                <p>${q.explanation.evidenceVi}</p>
+                            </blockquote>
+
+                            <div class="inline-block bg-[#fef08a] font-bold text-gray-900 text-[14px] px-1.5 py-0.5 rounded mt-4 mb-2">Vì sao các phương án khác sai?</div>
+                            <ul class="space-y-1.5 text-[14.5px] text-gray-700 leading-relaxed list-disc pl-5">
+                                ${q.explanation.wrongReasons.map(reason => `<li>${reason}</li>`).join('')}
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="p-5 sm:p-7 pb-20 min-h-full max-w-4xl mx-auto">
+                    <div class="post-submit-bar mb-5 flex flex-wrap gap-3 justify-end items-center">
+                        <!-- Nút Dịch chỉ hiện sau khi nộp bài -->
+                        <button type="button" class="question-translate-button" aria-pressed="false" onclick="toggleQuestionTranslation(this)" aria-label="Dịch câu hỏi và đáp án sang tiếng Việt">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path d="M3 5h12M9 2v3M5 5c1 5 5 8 9 10M13 5c-1 5-5 8-10 11M13 21l4-10 4 10M14.5 17h5"/>
+                            </svg>
+                            Dịch
+                        </button>
+                        <div id="score-display-${set.id}" class="hidden bg-green-100 text-green-800 px-4 py-1.5 rounded-full font-bold text-[14px] border border-green-200">
+                            Điểm: 0/${set.questions.length}
+                        </div>
+                    </div>
+
+                    <!-- Danh sách câu hỏi -->
+                    <div class="part5-questions space-y-6">
+                        ${questionsHTML}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- BẬT/TẮT DỊCH CÂU HỎI & PHƯƠNG ÁN (SAU KHI NỘP BÀI) ---
+        window.toggleQuestionTranslation = function(button) {
+            if (!window.isGraded) return;
+            const enabled = button.getAttribute('aria-pressed') !== 'true';
+            questionTranslationState[activeTabId] = enabled;
+            button.setAttribute('aria-pressed', String(enabled));
+            const container = rightPanel.querySelector('.part5-questions');
+            if (container) container.classList.toggle('show-question-translation', enabled);
+        };
+
+        // --- CHUYỂN TAB ---
+        window.switchTab = function(id) {
+            activeTabId = id;
+            renderApp();
+            rightPanel.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // --- RENDER TOÀN BỘ ỨNG DỤNG ---
+        function renderApp() {
+            tabsContainer.innerHTML = EXAM_SETS.map(set => {
+                const isActive = set.id === activeTabId;
+                const activeClass = isActive
+                    ? "bg-[#5850ec] text-white shadow-md"
+                    : "bg-white text-[#5850ec] border border-gray-200 hover:bg-indigo-50";
+                return `<button onclick="switchTab('${set.id}')" class="whitespace-nowrap px-7 py-2.5 rounded-full text-[15px] font-semibold transition-all duration-200 cursor-pointer ${activeClass}">${set.label}</button>`;
+            }).join('');
+
+            leftPanel.innerHTML = sharedLeftContent;
+            const activeSet = EXAM_SETS.find(s => s.id === activeTabId);
+            rightPanel.innerHTML = generateExamHTML(activeSet);
+
+            // Khôi phục trạng thái nút Dịch của tab hiện tại
+            const translateButton = rightPanel.querySelector('.question-translate-button');
+            if (translateButton) {
+                const enabled = !!questionTranslationState[activeTabId];
+                translateButton.setAttribute('aria-pressed', String(enabled));
+                const container = rightPanel.querySelector('.part5-questions');
+                if (container) container.classList.toggle('show-question-translation', enabled);
+            }
+
+            // Khôi phục các đáp án đã chọn
+            for (const [key, value] of Object.entries(window.quizInputs)) {
+                const radio = document.querySelector(`input[name="${key}"][value="${value}"]`);
+                if (radio) {
+                    radio.checked = true;
+                    const label = document.getElementById(`label-${radio.id}`);
+                    if (label) label.classList.add('mcq-selected');
+                }
+            }
+
+            if (window.isGraded) {
+                applyVisualGradingToCurrentTab();
+                const footerScore = document.getElementById('footer-score-display');
+                footerScore.classList.remove('hidden');
+                footerScore.classList.add('flex');
+            }
+        }
+
+        // --- LẮNG NGHE SỰ KIỆN CHỌN ĐÁP ÁN & GHI CHÚ ---
+        const NOTES_STORAGE_KEY = 'toeic_part5_notes';
+
+        function loadNotes() {
+            try {
+                const savedNote = localStorage.getItem(NOTES_STORAGE_KEY);
+                if (savedNote) document.getElementById('user-notes').value = savedNote;
+            } catch (err) {
+                console.warn('Không thể đọc ghi chú từ localStorage:', err);
+            }
+        }
+
+        document.addEventListener('input', (e) => {
+            if (e.target.id === 'user-notes') {
+                try {
+                    localStorage.setItem(NOTES_STORAGE_KEY, e.target.value);
+                } catch (err) {
+                    console.warn('Không thể lưu ghi chú:', err);
+                }
+            }
+        });
+
+        document.addEventListener('change', (e) => {
+            if (e.target.classList.contains('mcq-radio') && !isReviewMode && !window.isGraded) {
+                const groupName = e.target.name;
+                window.quizInputs[groupName] = e.target.value;
+
+                // Cập nhật class highlight cho trình duyệt không hỗ trợ :has()
+                document.querySelectorAll(`input[name="${groupName}"]`).forEach(radio => {
+                    const label = document.getElementById(`label-${radio.id}`);
+                    if (label) label.classList.toggle('mcq-selected', radio.checked);
+                });
+            }
+        });
+
+        // --- THANH KÉO GIÃN (RESIZER) ---
+        let isDragging = false;
+        resizer.addEventListener('mousedown', () => {
+            isDragging = true;
+            document.body.classList.add('no-select');
+            document.body.style.cursor = 'col-resize';
+            resizer.classList.add('bg-gray-100');
+            document.getElementById('resizer-line').classList.add('bg-[#5850ec]');
+            document.getElementById('resizer-handle').classList.add('border-[#5850ec]');
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const containerRect = mainContainer.getBoundingClientRect();
+            let newRatio = ((e.clientX - containerRect.left) / containerRect.width) * 100;
+            splitRatio = Math.max(22, Math.min(newRatio, 70));
+            leftPanel.style.width = `${splitRatio}%`;
+            rightPanel.style.width = `${100 - splitRatio}%`;
+        });
+        document.addEventListener('mouseup', () => {
+            if (isDragging) {
+                isDragging = false;
+                document.body.classList.remove('no-select');
+                document.body.style.cursor = '';
+                resizer.classList.remove('bg-gray-100');
+                document.getElementById('resizer-line').classList.remove('bg-[#5850ec]');
+                document.getElementById('resizer-handle').classList.remove('border-[#5850ec]');
+            }
+        });
+
+        // --- PANEL GHI CHÚ ---
+        window.openNotePanel = () => {
+            document.getElementById('note-panel').classList.remove('translate-x-full');
+            document.getElementById('note-overlay').classList.remove('hidden');
+        };
+        window.closeNotePanel = () => {
+            document.getElementById('note-panel').classList.add('translate-x-full');
+            document.getElementById('note-overlay').classList.add('hidden');
+        };
+
+        // --- CHẤM ĐIỂM NỘI BỘ (DÙNG CHO CẢ HỌC SINH & GIÁO VIÊN XEM LẠI) ---
+        window.gradeTestInternal = function() {
+            window.isGraded = true;
+            document.body.classList.add('submitted');
+
+            let globalCorrect = 0;
+            let globalTotal = 0;
+
+            EXAM_SETS.forEach(set => {
+                let tabCorrect = 0;
+                const tabTotal = set.questions.length;
+
+                set.questions.forEach(q => {
+                    const key = `${set.id}-${q.id}`;
+                    const userVal = (window.quizInputs[key] || "").trim();
+                    if (userVal === q.answer) {
+                        tabCorrect++;
+                    }
+                });
+
+                window.tabScores[set.id] = { correct: tabCorrect, total: tabTotal };
+                globalCorrect += tabCorrect;
+                globalTotal += tabTotal;
+            });
+
+            applyVisualGradingToCurrentTab();
+
+            const footerScoreText = document.getElementById('footer-score-text');
+            footerScoreText.textContent = `${globalCorrect}/${globalTotal}`;
+            const footerScoreDisplay = document.getElementById('footer-score-display');
+            footerScoreDisplay.classList.remove('hidden');
+            footerScoreDisplay.classList.add('flex', 'animate-fade-in');
+
+            return `${globalCorrect}/${globalTotal}`;
+        };
+
+        // --- HIỂN THỊ KẾT QUẢ CHẤM ĐIỂM & KHUNG GIẢI THÍCH CHO TAB HIỆN TẠI ---
+        window.applyVisualGradingToCurrentTab = function() {
+            if (!window.isGraded) return;
+            const currentSet = EXAM_SETS.find(s => s.id === activeTabId);
+            if (!currentSet) return;
+
+            currentSet.questions.forEach(q => {
+                const groupName = `${activeTabId}-${q.id}`;
+                const expectedVal = q.answer;
+                const userVal = (window.quizInputs[groupName] || "").trim();
+                const radios = document.querySelectorAll(`input[name="${groupName}"]`);
+                const feedbackEl = document.getElementById(`feedback-${groupName}`);
+                const explanationEl = document.getElementById(`explanation-${groupName}`);
+
+                radios.forEach(radio => {
+                    radio.disabled = true;
+                    const label = document.getElementById(`label-${radio.id}`);
+                    if (label) {
+                        label.className = "mcq-option flex items-start sm:items-center gap-3.5 rounded-xl border border-gray-200 px-4 py-3.5 bg-white opacity-60";
+                    }
+                });
+
+                if (!userVal) {
+                    if (feedbackEl) {
+                        feedbackEl.innerHTML = `<span class="text-red-600 font-bold mr-1">✗ Bỏ trống.</span> Đáp án đúng: <span class="text-green-700 font-bold">${expectedVal}</span>`;
+                        feedbackEl.className = "mt-4 text-[14.5px] px-4 py-3 bg-red-50 border border-red-200 rounded-xl block animate-fade-in";
+                    }
+                } else if (userVal === expectedVal) {
+                    if (feedbackEl) {
+                        feedbackEl.innerHTML = `<span class="text-green-700 font-bold">✓ Chính xác!</span>`;
+                        feedbackEl.className = "mt-4 text-[14.5px] px-4 py-3 bg-green-50 border border-green-200 rounded-xl block animate-fade-in";
+                    }
+                } else {
+                    if (feedbackEl) {
+                        feedbackEl.innerHTML = `<span class="text-[#ea580c] font-bold">✗ Sai đáp án.</span> Bạn chọn <strong>${userVal}</strong> — Đáp án đúng: <span class="text-green-700 font-bold">${expectedVal}</span>`;
+                        feedbackEl.className = "mt-4 text-[14.5px] px-4 py-3 bg-red-50 border border-red-200 rounded-xl block animate-fade-in";
+                    }
+                    const wrongRadio = document.querySelector(`input[name="${groupName}"][value="${userVal}"]`);
+                    if (wrongRadio) {
+                        const label = document.getElementById(`label-${wrongRadio.id}`);
+                        if (label) {
+                            label.classList.add('mcq-wrong');
+                            label.classList.remove('opacity-60', 'border-gray-200');
+                        }
+                    }
+                }
+
+                // Luôn tô xanh lá đáp án đúng
+                const correctRadio = document.querySelector(`input[name="${groupName}"][value="${expectedVal}"]`);
+                if (correctRadio) {
+                    const label = document.getElementById(`label-${correctRadio.id}`);
+                    if (label) {
+                        label.classList.add('mcq-correct');
+                        label.classList.remove('opacity-60', 'border-gray-200');
+                    }
+                }
+
+                // Hiện khung giải thích chi tiết bên dưới câu hỏi
+                if (explanationEl) {
+                    explanationEl.classList.remove('hidden');
+                }
+            });
+
+            // Hiển thị điểm riêng của bộ đề hiện tại
+            const scoreDisplay = document.getElementById(`score-display-${activeTabId}`);
+            if (scoreDisplay) {
+                const scores = window.tabScores[activeTabId];
+                scoreDisplay.textContent = `Điểm: ${scores.correct}/${scores.total}`;
+                scoreDisplay.classList.remove('hidden');
+            }
+        };
+
+        // --- NỘP BÀI & GỬI KẾT QUẢ QUA GOOGLE APPS SCRIPT ---
+        window.submitAndSendEmail = function() {
+            const studentNameInput = document.getElementById('student-name');
+            const studentName = studentNameInput.value.trim();
+
+            if (!studentName) {
+                showToast("Vui lòng nhập họ và tên của bạn trước khi nộp bài!", "warning");
+                studentNameInput.focus();
+                return;
+            }
+
+            const scoreText = gradeTestInternal();
+
+            if (!GAS_WEB_APP_URL) {
+                showToast("Đã chấm điểm tại chỗ! (Chưa cấu hình GAS_WEB_APP_URL để gửi email).", "warning");
+                return;
+            }
+
+            const btn = document.getElementById('submit-btn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="spinner"></span> ĐANG GỬI...';
+            btn.disabled = true;
+
+            try {
+                const stateStringify = JSON.stringify(window.quizInputs);
+                const compressedState = LZString.compressToEncodedURIComponent(stateStringify);
+                const currentUrl = window.location.href.split('?')[0];
+
+                fetch(GAS_WEB_APP_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8',
+                    },
+                    body: JSON.stringify({
+                        studentName: studentName,
+                        scoreText: scoreText,
+                        appUrl: currentUrl,
+                        stateString: compressedState
+                    })
+                })
+                .then(response => response.json())
+                .then(result => {
+                    if (result.status === "success") {
+                        showToast('Thành công! Đã nộp bài và gửi kết quả cho giáo viên.', 'success');
+                        btn.innerHTML = 'ĐÃ NỘP BÀI THÀNH CÔNG';
+                        btn.classList.replace('bg-[#ea580c]', 'bg-green-600');
+                        btn.classList.replace('hover:bg-[#c2410c]', 'hover:bg-green-700');
+                    } else {
+                        showToast('Đã chấm điểm! Có lỗi nội bộ khi gửi mail, hãy thử lại.', 'error');
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                    }
+                })
+                .catch(error => {
+                    console.error('Lỗi gửi bài:', error);
+                    showToast('Đã chấm điểm tại chỗ! (Không thể gửi mail do kết nối mạng hoặc giới hạn trình duyệt).', 'warning');
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                });
+            } catch (err) {
+                console.error('Lỗi nén dữ liệu:', err);
+                showToast('Đã chấm điểm tại chỗ!', 'info');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+
+            rightPanel.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // --- CHẾ ĐỘ XEM LẠI BÀI CỦA GIÁO VIÊN QUA URL?data=... ---
+        function checkUrlForReviewData() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const compressedData = urlParams.get('data');
+
+            if (compressedData) {
+                try {
+                    const decompressedStr = LZString.decompressFromEncodedURIComponent(compressedData);
+                    if (decompressedStr) {
+                        isReviewMode = true;
+                        window.quizInputs = JSON.parse(decompressedStr);
+
+                        const nameInput = document.getElementById('student-name');
+                        nameInput.value = "CHẾ ĐỘ XEM LẠI BÀI CỦA GIÁO VIÊN";
+                        nameInput.disabled = true;
+
+                        const submitBtn = document.getElementById('submit-btn');
+                        submitBtn.innerHTML = 'ĐANG XEM BÀI NỘP';
+                        submitBtn.disabled = true;
+                        submitBtn.classList.replace('bg-[#ea580c]', 'bg-gray-500');
+
+                        renderApp();
+                        gradeTestInternal();
+                    }
+                } catch (e) {
+                    console.error("Lỗi khi giải nén dữ liệu bài làm:", e);
+                    showToast("Đường link bị lỗi hoặc dữ liệu bị hỏng. Không thể xem lại bài!", "error");
+                }
+            }
+        }
+
+        // --- KHỞI TẠO ---
+        loadNotes();
+        renderApp();
+        checkUrlForReviewData();
+    </script>
+</body>
+</html>
